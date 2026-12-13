@@ -48,7 +48,7 @@ jobs:
 
       - name: Build ${{ matrix.package_type }}
         run: |
-          docker run --rm -v "$PWD:/src" openwrt/sdk:x86_64-v25.12.6 \
+          docker run --rm --user root -v "$PWD:/src" openwrt/sdk:x86_64-v25.12.6 \
             sh /src/ci/build-packages.sh
 
       - name: Create ${{ matrix.package_type }} Docker container
