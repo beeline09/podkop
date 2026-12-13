@@ -8,6 +8,9 @@
 // Settings content
 "require view.podkop.settings as settings";
 
+// Subscriptions content
+"require view.podkop.subscriptions as subscriptions";
+
 // Sections content
 "require view.podkop.section as section";
 
@@ -31,6 +34,29 @@ const EntryPoint = {
     );
     // Enable tab views
     podkopMap.tabbed = true;
+
+    // Subscriptions tab (first in the row)
+    const subscriptionsSection = podkopMap.section(
+      form.TypedSection,
+      "subscription",
+      _("Subscriptions"),
+      _(
+        "Subscriptions are your VPN provider's server lists. Add a subscription here once, then pick its nodes when creating a section",
+      ),
+    );
+    subscriptionsSection.anonymous = true;
+    subscriptionsSection.addremove = true;
+    subscriptionsSection.template = "cbi/simpleform";
+    // Hint instead of the default "This section contains no values yet"
+    subscriptionsSection.renderSectionPlaceholder = function () {
+      return E(
+        "em",
+        _("No subscriptions yet. Type a name above and click «Add subscription»"),
+      );
+    };
+
+    // Render subscriptions content
+    subscriptions.createSubscriptionsContent(subscriptionsSection);
 
     // Sections tab
     const sectionsSection = podkopMap.section(

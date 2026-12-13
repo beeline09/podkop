@@ -20,6 +20,7 @@ check_required_file "$PODKOP_LIB/sing_box_config_manager.sh"
 check_required_file "$PODKOP_LIB/sing_box_config_facade.sh"
 check_required_file "$PODKOP_LIB/logging.sh"
 check_required_file "$PODKOP_LIB/rulesets.sh"
+check_required_file "$PODKOP_LIB/subscription.sh"
 . /lib/functions.sh
 . /lib/config/uci.sh
 . /lib/functions/network.sh
@@ -30,6 +31,7 @@ check_required_file "$PODKOP_LIB/rulesets.sh"
 . "$PODKOP_LIB/sing_box_config_facade.sh"
 . "$PODKOP_LIB/logging.sh"
 . "$PODKOP_LIB/rulesets.sh"
+. "$PODKOP_LIB/subscription.sh"
 
 config_load "$PODKOP_CONFIG"
 
@@ -78,7 +80,7 @@ check_requirements() {
     if has_outbound_section; then
         log "Outbound section found" "debug"
     else
-        log "Outbound section not found. Please check your configuration file (missing proxy_string, selector_proxy_links, urltest_proxy_links, outbound_json, or interface). Aborted." "error"
+        log "Outbound section not found. Please check your configuration file (missing proxy_string, selector_proxy_links, urltest_proxy_links, outbound_json, subscription_nodes, or interface). Add a section or configure one using a subscription. Aborted." "error"
         exit 1
     fi
 }
@@ -92,9 +94,15 @@ _check_outbound_section() {
     config_get urltest_proxy_links "$section" "urltest_proxy_links"
     config_get outbound_json "$section" "outbound_json"
     config_get interface "$section" "interface"
+    config_get subscription_nodes "$section" "subscription_nodes"
+    config_get proxy_config_type "$section" "proxy_config_type"
 
-    if [ -n "$proxy_string" ] || [ -n "$selector_proxy_links" ] || [ -n "$urltest_proxy_links" ] ||
-        [ -n "$outbound_json" ] || [ -n "$interface" ]; then
+    # A subscription section is valid even with no nodes selected yet: it
+    # falls back to DIRECT (see configure_outbound_handler) instead of
+    # aborting the whole service
+    if [ "$proxy_config_type" = "subscription" ] || [ -n "$proxy_string" ] || [ -n "$selector_proxy_links" ] ||
+        [ -n "$urltest_proxy_links" ] || [ -n "$outbound_json" ] || [ -n "$interface" ] ||
+        [ -n "$subscription_nodes" ]; then
         section_exists=0
     fi
 }
@@ -134,6 +142,8 @@ start_main() {
     # sing-box
     sing_box_init_config
     config_foreach add_cron_job "section"
+    mkdir -p "$SUBSCRIPTION_CACHE_DIR"
+    config_foreach subscription_add_cron_job "subscription"
     /etc/init.d/sing-box start
 
     log "Nice"
@@ -154,6 +164,7 @@ stop_main() {
     fi
 
     remove_cron_job
+    subscription_remove_cron_jobs
 
     rm -f "$TMP_RULESET_FOLDER"/*
 
@@ -616,6 +627,8 @@ sing_box_configure_outbounds() {
 
     config=$(sing_box_cm_add_direct_outbound "$config" "$SB_DIRECT_OUTBOUND_TAG")
 
+    # subscription node tags must stay unique across ALL sections
+    SUB_USED_TAGS=""
     config_foreach configure_outbound_handler "section"
 }
 
@@ -740,6 +753,36 @@ configure_outbound_handler() {
                 "$urltest_testing_url" "$urltest_check_interval" "$urltest_tolerance" "" "" \
                 "$urltest_fallbacks" "$urltest_download_check" "$urltest_download_url")"
             config="$(sing_box_cm_add_selector_outbound "$config" "$selector_tag" "$selector_outbounds" "$urltest_tag")"
+            ;;
+        subscription)
+            log "Detected proxy configuration type: subscription" "debug"
+            local sub_node_tags sub_node_index
+            sub_node_tags=""
+            sub_node_index=0
+            config_list_foreach "$section" "subscription_nodes" subscription_node_outbound_handler "$section"
+
+            if [ -z "$sub_node_tags" ]; then
+                log "No usable subscription nodes for the '$section' section (subscription missing, empty or not fetched yet). The section routes DIRECT until its nodes become available." "warn"
+                config="$(sing_box_cm_add_direct_outbound "$config" "$(get_outbound_tag_by_section "$section")")"
+                return 0
+            fi
+
+            # Delay testing across all selected connections: the fastest one
+            # wins (same shape as the stock urltest variant)
+            local urltest_tag selector_tag sub_interval sub_tolerance sub_url
+            urltest_tag="$(get_outbound_tag_by_section "$section-urltest")"
+            selector_tag="$(get_outbound_tag_by_section "$section")"
+            config_get sub_interval "$section" "urltest_check_interval" "3m"
+            config_get sub_tolerance "$section" "urltest_tolerance" "50"
+            config_get sub_url "$section" "urltest_testing_url" "https://www.gstatic.com/generate_204"
+
+            config="$(sing_box_cm_add_urltest_outbound "$config" "$urltest_tag" \
+                "$(comma_string_to_json_array "$sub_node_tags")" \
+                "$sub_url" "$sub_interval" "$sub_tolerance" "" "" "[]" "default" "")"
+
+            selector_outbounds="$(comma_string_to_json_array "$sub_node_tags,$urltest_tag")"
+            config="$(sing_box_cm_add_selector_outbound "$config" "$selector_tag" "$selector_outbounds" \
+                "$urltest_tag")"
             ;;
         *)
             log "Unknown proxy configuration type: '$proxy_config_type'. Aborted." "fatal"
@@ -1036,6 +1079,13 @@ configure_community_list_handler() {
     detour="$(get_download_detour_tag)"
     config_get update_interval "settings" "update_interval" "1d"
 
+    # Duplicate list entries must not create duplicate rule-set tags
+    # (sing-box aborts on them)
+    case ",${COMMUNITY_RULESETS_ADDED:-}," in
+    *",$ruleset_tag,"*) return 0 ;;
+    esac
+    COMMUNITY_RULESETS_ADDED="${COMMUNITY_RULESETS_ADDED:+$COMMUNITY_RULESETS_ADDED,}$ruleset_tag"
+
     config=$(sing_box_cm_add_remote_ruleset "$config" "$ruleset_tag" "$format" "$url" "$detour" "$update_interval")
     config=$(sing_box_cm_patch_route_rule "$config" "$route_rule_tag" "rule_set" "$ruleset_tag")
     config=$(sing_box_cm_patch_dns_route_rule "$config" "$SB_FAKEIP_DNS_RULE_TAG" "rule_set" "$ruleset_tag")
@@ -1247,18 +1297,34 @@ sing_box_additional_inbounds() {
 
     local download_lists_via_proxy
     config_get_bool download_lists_via_proxy "settings" "download_lists_via_proxy" 0
-    if [ "$download_lists_via_proxy" -eq 1 ]; then
+    local subscription_update_via_vpn
+    config_get_bool subscription_update_via_vpn "settings" "subscription_update_via_vpn" 0
+    if [ "$download_lists_via_proxy" -eq 1 ] || [ "$subscription_update_via_vpn" -eq 1 ]; then
         local download_lists_via_proxy_section section_outbound_tag
         config_get download_lists_via_proxy_section "settings" "download_lists_via_proxy_section"
-        section_outbound_tag="$(get_outbound_tag_by_section "$download_lists_via_proxy_section")"
-        config=$(
-            sing_box_cf_add_mixed_inbound_and_route_rule \
-                "$config" \
-                "$SB_SERVICE_MIXED_INBOUND_TAG" \
-                "$SB_SERVICE_MIXED_INBOUND_ADDRESS" \
-                "$SB_SERVICE_MIXED_INBOUND_PORT" \
-                "$section_outbound_tag"
-        )
+        if [ "$subscription_update_via_vpn" -eq 1 ]; then
+            local subscription_update_via_vpn_sections
+            config_get subscription_update_via_vpn_sections "settings" "subscription_update_via_vpn_sections"
+            local via_section="${subscription_update_via_vpn_sections%% *}"
+            if [ -n "$via_section" ]; then
+                download_lists_via_proxy_section="$via_section"
+            fi
+        fi
+        [ -z "$download_lists_via_proxy_section" ] && \
+            download_lists_via_proxy_section="$(get_first_outbound_section)"
+        if [ -n "$download_lists_via_proxy_section" ]; then
+            section_outbound_tag="$(get_outbound_tag_by_section "$download_lists_via_proxy_section")"
+            config=$(
+                sing_box_cf_add_mixed_inbound_and_route_rule \
+                    "$config" \
+                    "$SB_SERVICE_MIXED_INBOUND_TAG" \
+                    "$SB_SERVICE_MIXED_INBOUND_ADDRESS" \
+                    "$SB_SERVICE_MIXED_INBOUND_PORT" \
+                    "$section_outbound_tag"
+            )
+        else
+            log "No outbound section found for the service mixed inbound, subscription/list updates will go direct" "warn"
+        fi
     fi
 
     config_foreach configure_section_mixed_proxy "section"
@@ -1551,13 +1617,18 @@ import_subnets_from_remote_plain_file() {
 
 ## Support functions
 get_service_proxy_address() {
-    local download_lists_via_proxy
+    local download_lists_via_proxy subscription_update_via_vpn
     config_get_bool download_lists_via_proxy "settings" "download_lists_via_proxy" 0
     if [ "$download_lists_via_proxy" -eq 1 ]; then
         echo "$SB_SERVICE_MIXED_INBOUND_ADDRESS:$SB_SERVICE_MIXED_INBOUND_PORT"
-    else
-        echo ""
+        return 0
     fi
+    config_get_bool subscription_update_via_vpn "settings" "subscription_update_via_vpn" 0
+    if [ "$subscription_update_via_vpn" -eq 1 ]; then
+        echo "$SB_SERVICE_MIXED_INBOUND_ADDRESS:$SB_SERVICE_MIXED_INBOUND_PORT"
+        return 0
+    fi
+    echo ""
 }
 
 get_download_detour_tag() {
@@ -1892,6 +1963,9 @@ show_config() {
         -e "s@\\(option dns_server '[^/]*\\)/[^']*'@\\1/MASKED'@g" \
         -e "s@\\(option domain_resolver_dns_server '[^/]*\\)/[^']*'@\\1/MASKED'@g" \
         -e 's/\(option yacd_secret_key\).*/\1 '\''MASKED'\''/g' \
+        -e 's/\(option url\).*/\1 '\''MASKED'\''/g' \
+        -e 's/\(option hwid\).*/\1 '\''MASKED'\''/g' \
+        -e 's/\(list subscription_nodes\).*/\1 '\''MASKED'\''/g' \
         "$PODKOP_CONFIG" > "$tmp_config"
 
     cat "$tmp_config"
@@ -2728,6 +2802,10 @@ Available commands:
     get_sing_box_features   Get the features of the installed sing-box in JSON format
     check_dns_available     Check DNS server availability
     global_check            Run global system check
+    subscription_update     Update subscriptions (all or a given section)
+    subscription_check      Check a subscription URL without saving anything
+    get_subscription_info   Show subscriptions and their nodes in JSON format
+    get_hwid                Show the default HWID used for subscriptions
 EOF
 }
 
@@ -2806,6 +2884,18 @@ check_dns_available)
     ;;
 global_check)
     global_check "${2:-}"
+    ;;
+subscription_update)
+    subscription_update "$2"
+    ;;
+subscription_check)
+    subscription_check "$2" "$3" "$4" "$5"
+    ;;
+get_subscription_info)
+    get_subscription_info
+    ;;
+get_hwid)
+    subscription_get_hwid
     ;;
 *)
     show_help

@@ -1154,3 +1154,201 @@ msgstr ""
 #: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:127
 msgid "You can select Output Network Interface, by default autodetect"
 msgstr ""
+
+msgid "Subscriptions"
+msgstr ""
+
+msgid "Subscription"
+msgstr ""
+
+msgid "Subscription URL"
+msgstr ""
+
+msgid "Display name of the subscription"
+msgstr ""
+
+msgid "Any http(s) link. Redirects are followed automatically, the response format is detected on the fly"
+msgstr ""
+
+msgid "The URL must start with http:// or https://"
+msgstr ""
+
+msgid "Update Interval"
+msgstr ""
+
+msgid "How often the subscription is refreshed"
+msgstr ""
+
+msgid "Every 30 minutes"
+msgstr ""
+
+msgid "Every hour"
+msgstr ""
+
+msgid "Every 2 hours"
+msgstr ""
+
+msgid "Every 3 hours"
+msgstr ""
+
+msgid "Every 6 hours"
+msgstr ""
+
+msgid "Every 12 hours"
+msgstr ""
+
+msgid "Every day"
+msgstr ""
+
+msgid "User-Agent"
+msgstr ""
+
+msgid "Optional. Override the User-Agent sent to the subscription server. Default: %s"
+msgstr ""
+
+msgid "HWID"
+msgstr ""
+
+msgid "Optional. Hardware ID sent as the x-hwid header; generated from the device MAC when empty"
+msgstr ""
+
+msgid "Update Subscription"
+msgstr ""
+
+msgid "Fetch the subscription now and apply the changes"
+msgstr ""
+
+msgid "Subscription %s: %s (%d nodes)"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "Subscription Nodes"
+msgstr ""
+
+msgid "Select one or more nodes from the subscriptions added on the Subscriptions tab"
+msgstr ""
+
+msgid "Select at least one node"
+msgstr ""
+
+msgid "Auto-select nodes cannot be combined with regular nodes. The selection was adjusted"
+msgstr ""
+
+msgid "Update Subscriptions via VPN"
+msgstr ""
+
+msgid "Fetch subscription updates through the VPN instead of a direct connection"
+msgstr ""
+
+msgid "Sections for Subscription Updates"
+msgstr ""
+
+msgid "Sections whose VPN is used for subscription updates. If none is selected, the first outbound section is used"
+msgstr ""
+
+msgid "No nodes yet — add a subscription on the Subscriptions tab first"
+msgstr ""
+
+msgid "No outbound sections yet"
+msgstr ""
+
+msgid "Enter the subscription URL to add one"
+msgstr ""
+
+msgid "Subscriptions are your VPN provider's server lists. Add a subscription here once, then pick its nodes when creating a section"
+msgstr ""
+
+msgid "Name your new subscription"
+msgstr ""
+
+msgid "For example: Shchuka VPN"
+msgstr ""
+
+msgid "Type any friendly name — your provider's or a country. A technical id is generated automatically, you never need to enter it."
+msgstr ""
+
+msgid "Add subscription"
+msgstr ""
+
+msgid "No subscriptions yet. Type a name above and click «Add subscription»"
+msgstr ""
+
+msgid "Display name of the subscription shown in the node lists"
+msgstr ""
+
+msgid "Paste the link your VPN provider gave you. Any http(s) link works: redirects are followed automatically and the response format is detected on the fly"
+msgstr ""
+
+msgid "How often the router fetches fresh server addresses on its own"
+msgstr ""
+
+msgid "Leave this empty unless the provider requires a specific app. Default: %s"
+msgstr ""
+
+msgid "Leave this empty. The device id sent as x-hwid is generated from the router MAC automatically"
+msgstr ""
+
+msgid "Fetch the server list right now and apply the changes"
+msgstr ""
+
+msgid "Step 1 of 2 — subscription name"
+msgstr ""
+
+msgid "Step 2 of 2 — subscription URL"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Check and continue"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Store the subscription in the router configuration, fetch its server list and start using it"
+msgstr ""
+
+msgid "Subscription saved"
+msgstr ""
+
+msgid "Subscription «%s» added: %d nodes found"
+msgstr ""
+
+msgid "Nodes in this subscription"
+msgstr ""
+
+msgid "These connections become available in the Sections tab (unsupported ones are filtered out automatically)"
+msgstr ""
+
+msgid "Not fetched yet — press Update to load the server list"
+msgstr ""
+
+msgid "Select one or more nodes from the subscriptions added on the Subscriptions tab. Until nodes are selected the section routes traffic DIRECT"
+msgstr ""
+
+msgid "How to check this link"
+msgstr ""
+
+msgid "How to fetch this subscription"
+msgstr ""
+
+msgid "Auto (via VPN if enabled, then direct)"
+msgstr ""
+
+msgid "Direct only"
+msgstr ""
+
+msgid "Through VPN connections"
+msgstr ""
+
+msgid "Use if the provider blocks VPN exits or the link is only reachable directly"
+msgstr ""
+
+msgid "Auto-select nodes cannot be combined with regular nodes of the same subscription. The selection was adjusted"
+msgstr ""

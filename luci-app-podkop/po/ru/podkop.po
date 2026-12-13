@@ -823,3 +823,204 @@ msgstr "Секретный ключ YACD"
 
 msgid "You can select Output Network Interface, by default autodetect"
 msgstr "Вы можете выбрать выходной сетевой интерфейс, по умолчанию он определяется автоматически."
+
+msgid "Subscriptions"
+msgstr "Подписки"
+
+msgid "Subscription"
+msgstr "Подписка"
+
+msgid "Subscription URL"
+msgstr "URL подписки"
+
+msgid "Display name of the subscription"
+msgstr "Отображаемое имя подписки"
+
+msgid "Any http(s) link. Redirects are followed automatically, the response format is detected on the fly"
+msgstr "Любая http(s)-ссылка. Редиректы проходят автоматически, формат ответа определяется на лету"
+
+msgid "The URL must start with http:// or https://"
+msgstr "URL должен начинаться с http:// или https://"
+
+msgid "Update Interval"
+msgstr "Интервал обновления"
+
+msgid "How often the subscription is refreshed"
+msgstr "Как часто обновлять подписку"
+
+msgid "Every 30 minutes"
+msgstr "Каждые 30 минут"
+
+msgid "Every hour"
+msgstr "Каждый час"
+
+msgid "Every 2 hours"
+msgstr "Каждые 2 часа"
+
+msgid "Every 3 hours"
+msgstr "Каждые 3 часа"
+
+msgid "Every 6 hours"
+msgstr "Каждые 6 часов"
+
+msgid "Every 12 hours"
+msgstr "Каждые 12 часов"
+
+msgid "Every day"
+msgstr "Раз в день"
+
+msgid "User-Agent"
+msgstr "User-Agent"
+
+msgid "Optional. Override the User-Agent sent to the subscription server. Default: %s"
+msgstr "Необязательно. Переопределяет User-Agent, отправляемый серверу подписки. По умолчанию: %s"
+
+msgid "HWID"
+msgstr "HWID"
+
+msgid "Optional. Hardware ID sent as the x-hwid header; generated from the device MAC when empty"
+msgstr "Необязательно. Аппаратный ID (заголовок x-hwid); если пусто — генерируется из MAC-адреса устройства"
+
+msgid "Update Subscription"
+msgstr "Обновить подписку"
+
+msgid "Fetch the subscription now and apply the changes"
+msgstr "Загрузить подписку сейчас и применить изменения"
+
+msgid "Subscription %s: %s (%d nodes)"
+msgstr "Подписка %s: %s (узлов: %d)"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Subscription Nodes"
+msgstr "Узлы подписки"
+
+msgid "Select one or more nodes from the subscriptions added on the Subscriptions tab"
+msgstr "Выберите один или несколько узлов из подписок, добавленных на вкладке «Подписки»"
+
+msgid "Select at least one node"
+msgstr "Выберите хотя бы один узел"
+
+msgid "Auto-select nodes cannot be combined with regular nodes. The selection was adjusted"
+msgstr "Узлы «Автовыбор» нельзя совмещать с обычными узлами. Выбор скорректирован"
+
+msgid "Update Subscriptions via VPN"
+msgstr "Обновлять подписки через VPN"
+
+msgid "Fetch subscription updates through the VPN instead of a direct connection"
+msgstr "Загружать обновления подписок через VPN, а не напрямую"
+
+msgid "Sections for Subscription Updates"
+msgstr "Секции для обновления подписок"
+
+msgid "Sections whose VPN is used for subscription updates"
+msgstr "Секции, через чей VPN будут обновляться подписки"
+
+msgid "No nodes yet — add a subscription on the Subscriptions tab first"
+msgstr "Узлов пока нет — сначала добавьте подписку на вкладке «Подписки»"
+
+msgid "No outbound sections yet"
+msgstr "Исходящих секций пока нет"
+
+msgid "Enter the subscription URL to add one"
+msgstr "Введите url подписки"
+
+msgid "Subscriptions are your VPN provider's server lists. Add a subscription here once, then pick its nodes when creating a section"
+msgstr "Подписки — это списки серверов вашего VPN-провайдера. Добавьте подписку здесь один раз, а её узлы выбирайте при создании секций"
+
+msgid "Name your new subscription"
+msgstr "Название новой подписки"
+
+msgid "For example: Shchuka VPN"
+msgstr "Например: Щука VPN"
+
+msgid "Type any friendly name — your provider's or a country. A technical id is generated automatically, you never need to enter it."
+msgstr "Введите любое понятное название — имя провайдера или страны. Технический идентификатор сгенерируется автоматически, вводить его не нужно."
+
+msgid "Add subscription"
+msgstr "Добавить подписку"
+
+msgid "No subscriptions yet. Type a name above and click «Add subscription»"
+msgstr "Подписок пока нет. Введите название выше и нажмите «Добавить подписку»"
+
+msgid "Display name of the subscription shown in the node lists"
+msgstr "Название подписки, которое будет видно в списках узлов"
+
+msgid "Paste the link your VPN provider gave you. Any http(s) link works: redirects are followed automatically and the response format is detected on the fly"
+msgstr "Вставьте ссылку, которую выдал ваш VPN-провайдер. Подойдёт любая http(s)-ссылка: редиректы проходят автоматически, формат ответа определяется на лету"
+
+msgid "How often the router fetches fresh server addresses on its own"
+msgstr "Как часто роутер сам обновляет адреса серверов"
+
+msgid "Leave this empty unless the provider requires a specific app. Default: %s"
+msgstr "Обычно оставляйте пустым, если провайдер не требует конкретное приложение. По умолчанию: %s"
+
+msgid "Leave this empty. The device id sent as x-hwid is generated from the router MAC automatically"
+msgstr "Оставьте пустым. Идентификатор устройства (x-hwid) генерируется автоматически из MAC-адреса роутера"
+
+msgid "Fetch the server list right now and apply the changes"
+msgstr "Загрузить список серверов прямо сейчас и применить изменения"
+
+msgid "Step 1 of 2 — subscription name"
+msgstr "Шаг 1 из 2 — название подписки"
+
+msgid "Step 2 of 2 — subscription URL"
+msgstr "Шаг 2 из 2 — ссылка на подписку"
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "Check and continue"
+msgstr "Проверить и продолжить"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Store the subscription in the router configuration, fetch its server list and start using it"
+msgstr "Сохранить подписку в конфигурацию роутера, загрузить список серверов и начать её использовать"
+
+msgid "Subscription saved"
+msgstr "Подписка сохранена"
+
+msgid "Subscription «%s» added: %d nodes found"
+msgstr "Подписка «%s» добавлена: найдено узлов — %d"
+
+msgid "Nodes in this subscription"
+msgstr "Подключения в подписке"
+
+msgid "These connections become available in the Sections tab (unsupported ones are filtered out automatically)"
+msgstr "Эти подключения станут доступны на вкладке «Секции» (неподдерживаемые отфильтровываются автоматически)"
+
+msgid "Not fetched yet — press Update to load the server list"
+msgstr "Ещё не загружено — нажмите «Обновить», чтобы получить список серверов"
+
+msgid "Select one or more nodes from the subscriptions added on the Subscriptions tab. Until nodes are selected the section routes traffic DIRECT"
+msgstr "Выберите один или несколько узлов из подписок, добавленных на вкладке «Подписки». Пока узлы не выбраны, секция направляет трафик напрямую"
+
+msgid "Sections whose VPN is used for subscription updates. If none is selected, the first outbound section is used"
+msgstr "Секции, через чей VPN будут обновляться подписки. Если ничего не выбрано, используется первая исходящая секция"
+
+msgid "How to check this link"
+msgstr "Как проверять эту ссылку"
+
+msgid "How to fetch this subscription"
+msgstr "Как обновлять эту подписку"
+
+msgid "Auto (via VPN if enabled, then direct)"
+msgstr "Авто: через VPN, если включено, затем напрямую"
+
+msgid "Direct only"
+msgstr "Только напрямую"
+
+msgid "Through VPN connections"
+msgstr "Через VPN-подключения"
+
+msgid "Use if the provider blocks VPN exits or the link is only reachable directly"
+msgstr "Используйте, если провайдер блокирует выходы через VPN или ссылка доступна только напрямую"
+
+msgid "Auto-select nodes cannot be combined with regular nodes of the same subscription. The selection was adjusted"
+msgstr "Узлы «Автовыбор» нельзя совмещать с обычными узлами одной и той же подписки. Выбор скорректирован"

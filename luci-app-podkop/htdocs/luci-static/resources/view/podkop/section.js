@@ -5,6 +5,115 @@
 "require tools.widgets as widgets";
 "require view.podkop.main as main";
 
+/*
+ * Grouped checkbox picker for subscription nodes: nodes are grouped under
+ * their subscription name; auto-select nodes exclude the regular ones.
+ */
+const SubscriptionNodesValue = form.Value.extend({
+  __name__: "Sub.SubscriptionNodes",
+
+  renderWidget(section_id, option_index, cfgvalue) {
+    const selected = new Set(L.toArray(cfgvalue));
+    const wrap = E("div", { class: "sub-nodes-picker" });
+    const groups = this.subGroups || [];
+
+    if (!groups.length) {
+      wrap.appendChild(
+        E(
+          "em",
+          {},
+          _("No nodes yet — add a subscription on the Subscriptions tab first"),
+        ),
+      );
+      return wrap;
+    }
+
+    groups.forEach((sub) => {
+      wrap.appendChild(
+        E(
+          "div",
+          { class: "sub-nodes-group-title", style: "font-weight:bold;padding:6px 0 2px" },
+          sub.name,
+        ),
+      );
+      sub.nodes.forEach((n) => {
+        const id = `subnode-${section_id}-${sub.sid}-${n.index}`;
+        const cb = E("input", {
+          type: "checkbox",
+          id,
+          "data-value": n.value,
+          "data-sub": sub.sid,
+        });
+        if (n.isAuto) {
+          cb.setAttribute("data-auto", "1");
+        }
+        if (selected.has(n.value)) {
+          cb.checked = true;
+        }
+        cb.addEventListener("change", (ev) =>
+          this.enforceAuto(section_id, ev.target),
+        );
+        wrap.appendChild(
+          E(
+            "label",
+            { class: "sub-node-item", for: id, style: "display:block;padding:2px 0" },
+            [cb, " " + n.label],
+          ),
+        );
+      });
+    });
+
+    return wrap;
+  },
+
+  formvalue(section_id) {
+    const boxes = document.querySelectorAll(`input[id^="subnode-${section_id}-"]`);
+    const vals = [];
+    boxes.forEach((b) => {
+      if (b.checked) {
+        vals.push(b.getAttribute("data-value"));
+      }
+    });
+    return vals;
+  },
+
+  enforceAuto(section_id, changed) {
+    if (!changed) {
+      return;
+    }
+    // The auto/regular exclusivity applies within one subscription only:
+    // e.g. an auto node of one provider works fine together with regular
+    // nodes of another provider
+    const sub = changed.getAttribute("data-sub");
+    const boxes = [
+      ...document.querySelectorAll(
+        `input[id^="subnode-${section_id}-"][data-sub="${sub}"]`,
+      ),
+    ];
+    const checked = boxes.filter((b) => b.checked);
+    const autos = checked.filter((b) => b.getAttribute("data-auto") === "1");
+
+    if (autos.length > 0 && autos.length !== checked.length) {
+      const keepAuto = changed.getAttribute("data-auto") === "1";
+      boxes.forEach((b) => {
+        const isAuto = b.getAttribute("data-auto") === "1";
+        if (b.checked && isAuto !== keepAuto) {
+          b.checked = false;
+        }
+      });
+      ui.addNotification(
+        null,
+        E(
+          "p",
+          { class: "alert-message warning" },
+          _("Auto-select nodes cannot be combined with regular nodes of the same subscription. The selection was adjusted"),
+        ),
+      );
+    }
+  },
+
+});
+
 function createSectionContent(section, singBoxFeatures = []) {
   let o = section.option(
     form.ListValue,
@@ -27,9 +136,69 @@ function createSectionContent(section, singBoxFeatures = []) {
   o.value("selector", _("Selector"));
   o.value("urltest", _("URLTest"));
   o.value("outbound", _("Outbound Config"));
+  o.value("subscription", _("Subscription"));
   o.default = "url";
   o.depends("connection_type", "proxy");
 
+  o = section.option(
+    SubscriptionNodesValue,
+    "subscription_nodes",
+    _("Subscription Nodes"),
+    _("Select one or more nodes from the subscriptions added on the Subscriptions tab. Until nodes are selected the section routes traffic DIRECT"),
+  );
+  o.depends("proxy_config_type", "subscription");
+  // An empty selection is allowed: the backend then routes the section
+  // DIRECT (with a warning) so an unfinished section never blocks saving
+  o.optional = true;
+  o.load = function (section_id) {
+    return main
+      .executeShellCommand({
+        command: "/usr/bin/podkop",
+        args: ["get_subscription_info"],
+        timeout: 15000,
+      })
+      .then((res) => {
+        this.subGroups = [];
+        if (res.stdout) {
+          try {
+            const info = JSON.parse(res.stdout);
+            const seen = new Set();
+            (info.subscriptions || []).forEach((sub) => {
+              const nodes = [];
+              (sub.nodes || []).forEach((n, i) => {
+                const value = `${sub.sid}:${n.name}`;
+                // duplicate profile names resolve to the same node — show once
+                if (seen.has(value)) {
+                  return;
+                }
+                seen.add(value);
+                nodes.push({
+                  value,
+                  label: (n.is_auto ? "⚡ " : "") + n.name,
+                  isAuto: n.is_auto,
+                  index: i,
+                });
+              });
+              if (nodes.length) {
+                this.subGroups.push({
+                  sid: sub.sid,
+                  name: sub.name || sub.sid,
+                  nodes,
+                });
+              }
+            });
+          } catch (_e) {}
+        }
+        if (section_id != null) {
+          return this.map.data.get(
+            "podkop",
+            section_id,
+            "subscription_nodes",
+          );
+        }
+        return null;
+      });
+  };
   o = section.option(
     form.TextValue,
     "proxy_string",
@@ -164,6 +333,7 @@ function createSectionContent(section, singBoxFeatures = []) {
   o.value("5m", _("Every 5 minutes"));
   o.default = "3m";
   o.depends("proxy_config_type", "urltest");
+  o.depends("proxy_config_type", "subscription");
 
   o = section.option(
     form.Value,
@@ -174,6 +344,7 @@ function createSectionContent(section, singBoxFeatures = []) {
   o.default = "50";
   o.rmempty = false;
   o.depends("proxy_config_type", "urltest");
+  o.depends("proxy_config_type", "subscription");
   o.validate = function (section_id, value) {
     if (!value || value.length === 0) {
       return true;
@@ -201,6 +372,7 @@ function createSectionContent(section, singBoxFeatures = []) {
   o.default = "https://www.gstatic.com/generate_204";
   o.rmempty = false;
   o.depends("proxy_config_type", "urltest");
+  o.depends("proxy_config_type", "subscription");
 
   o.validate = function (section_id, value) {
     if (!value || value.length === 0) {

@@ -333,6 +333,60 @@ function createSettingsContent(section, singBoxFeatures = []) {
 
   o = section.option(
     form.Flag,
+    "subscription_update_via_vpn",
+    _("Update Subscriptions via VPN"),
+    _("Fetch subscription updates through the VPN instead of a direct connection"),
+  );
+  o.default = "0";
+  o.rmempty = false;
+
+  o = section.option(
+    form.MultiValue,
+    "subscription_update_via_vpn_sections",
+    _("Sections for Subscription Updates"),
+    _("Sections whose VPN is used for subscription updates. If none is selected, the first outbound section is used"),
+  );
+  o.optional = true;
+  o.depends("subscription_update_via_vpn", "1");
+  o.validate = function (section_id, value) {
+    const values = Array.isArray(value) ? value : value ? [value] : [];
+    if (values.includes("__no_sections__")) {
+      return _("No outbound sections yet");
+    }
+    return true;
+  };
+  o.load = function (section_id) {
+    const sections = this.map?.data?.state?.values?.podkop ?? {};
+
+    this.keylist = [];
+    this.vallist = [];
+
+    for (const secName in sections) {
+      const sec = sections[secName];
+      if (sec[".type"] === "section" && sec['connection_type'] !== 'block' && sec['connection_type'] !== 'exclusion') {
+        this.keylist.push(secName);
+        this.vallist.push(secName);
+      }
+    }
+
+    // An empty choice list breaks the MultiValue widget — show a placeholder entry
+    if (this.keylist.length === 0) {
+      this.keylist.push("__no_sections__");
+      this.vallist.push(_("No outbound sections yet"));
+    }
+
+    if (section_id != null) {
+      return this.map.data.get(
+        "podkop",
+        section_id,
+        "subscription_update_via_vpn_sections",
+      );
+    }
+    return null;
+  };
+
+  o = section.option(
+    form.Flag,
     "dont_touch_dhcp",
     _("Dont Touch My DHCP!"),
     _("Podkop will not modify your DHCP configuration"),

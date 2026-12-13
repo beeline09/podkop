@@ -31,9 +31,52 @@ export async function getDashboardSections(): Promise<IGetDashboardSectionsRespo
       (section) =>
         section.connection_type !== 'block' &&
         section.connection_type !== 'exclusion' &&
-        section['.type'] !== 'settings',
+        section['.type'] !== 'settings' &&
+        // subscription entries hold no outbounds themselves — their nodes
+        // are rendered inside the section that selects them
+        (section as { '.type': string })['.type'] !== 'subscription',
     )
     .map((section) => {
+      // Section configured with a subscription: the backend builds a
+      // selector + urltest pair with one named outbound per VPN connection
+      if (
+        (section as { proxy_config_type?: string }).proxy_config_type ===
+        'subscription'
+      ) {
+        const selector = proxies.find(
+          (proxy) => proxy.code === `${section['.name']}-out`,
+        );
+        const urltest = proxies.find(
+          (proxy) => proxy.code === `${section['.name']}-urltest-out`,
+        );
+
+        const outbounds = (urltest?.value?.all ?? [])
+          .map((code) => proxies.find((item) => item.code === code))
+          .map((item) => ({
+            code: item?.code || '',
+            displayName: item?.value?.name || '',
+            latency: item?.value?.history?.[0]?.delay || 0,
+            type: item?.value?.type || '',
+            selected: selector?.value?.now === item?.code,
+          }));
+
+        return {
+          withTagSelect: true,
+          code: selector?.code || section['.name'],
+          displayName: section['.name'],
+          outbounds: [
+            {
+              code: urltest?.code || '',
+              displayName: _('Fastest'),
+              latency: urltest?.value?.history?.[0]?.delay || 0,
+              type: urltest?.value?.type || '',
+              selected: selector?.value?.now === urltest?.code,
+            },
+            ...outbounds,
+          ],
+        };
+      }
+
       if (section.connection_type === 'proxy') {
         if (section.proxy_config_type === 'url') {
           const outbound = proxies.find(

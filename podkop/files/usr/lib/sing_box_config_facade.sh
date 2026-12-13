@@ -60,6 +60,7 @@ sing_box_cf_add_proxy_outbound() {
     local section="$2"
     local url="$3"
     local udp_over_tcp="$4"
+    local custom_tag="$5"
 
     # A link with the xhttp transport is decoded by sing-box itself, before any
     # decoding here: its "extra" parameter is URL-encoded JSON
@@ -67,7 +68,7 @@ sing_box_cf_add_proxy_outbound() {
     vless | trojan)
         case "$(url_get_query_param "$(url_strip_fragment "$url")" "type")" in
         xhttp | splithttp)
-            _add_decoded_proxy_outbound "$config" "$section" "$url"
+            _add_decoded_proxy_outbound "$config" "$section" "$url" "$custom_tag"
             return
             ;;
         esac
@@ -79,11 +80,14 @@ sing_box_cf_add_proxy_outbound() {
 
     local scheme
     scheme="$(url_get_scheme "$url")"
+
+    # subscription nodes pass a display tag; "${section}-out" stays the default
+    local forced_tag="${custom_tag:-$(get_outbound_tag_by_section "$section")}"
     case "$scheme" in
     socks4 | socks4a | socks5)
         local tag host port version userinfo username password udp_over_tcp
 
-        tag=$(get_outbound_tag_by_section "$section")
+        tag="$forced_tag"
         host=$(url_get_host "$url")
         port=$(url_get_port "$url")
         version="${scheme#socks}"
@@ -108,7 +112,7 @@ sing_box_cf_add_proxy_outbound() {
         ;;
     vless)
         local tag host port uuid flow packet_encoding
-        tag=$(get_outbound_tag_by_section "$section")
+        tag="$forced_tag"
         host=$(url_get_host "$url")
         port=$(url_get_port "$url")
         uuid=$(url_get_userinfo "$url")
@@ -131,7 +135,7 @@ sing_box_cf_add_proxy_outbound() {
             fi
         fi
 
-        tag=$(get_outbound_tag_by_section "$section")
+        tag="$forced_tag"
         host=$(url_get_host "$url")
         port=$(url_get_port "$url")
         method="${userinfo%%:*}"
@@ -151,7 +155,7 @@ sing_box_cf_add_proxy_outbound() {
         ;;
     trojan)
         local tag host port password
-        tag=$(get_outbound_tag_by_section "$section")
+        tag="$forced_tag"
         host=$(url_get_host "$url")
         port=$(url_get_port "$url")
         password=$(url_get_userinfo "$url")
@@ -162,7 +166,7 @@ sing_box_cf_add_proxy_outbound() {
         ;;
     hysteria2 | hy2)
         local tag host port password obfuscator_type obfuscator_password upload_mbps download_mbps
-        tag=$(get_outbound_tag_by_section "$section")
+        tag="$forced_tag"
         host=$(url_get_host "$url")
         port="$(url_get_port "$url")"
         password=$(url_get_userinfo "$url")
@@ -197,6 +201,7 @@ _add_decoded_proxy_outbound() {
     local config="$1"
     local section="$2"
     local url="$3"
+    local custom_tag="$4"
 
     if ! sing_box_has_feature "tools.decode-link"; then
         log "The xhttp transport is not supported by the installed sing-box (podkop-engine r11 or later is required). Aborted." "fatal"
@@ -204,7 +209,7 @@ _add_decoded_proxy_outbound() {
     fi
 
     local tag outbound status messages message
-    tag=$(get_outbound_tag_by_section "$section")
+    tag="${custom_tag:-$(get_outbound_tag_by_section "$section")}"
     messages="/tmp/podkop-decode-link.$$"
     outbound=$(sing-box tools decode-link --compact "$url" 2> "$messages")
     status=$?
