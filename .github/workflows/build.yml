@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build apk packages (OpenWrt 25.12 SDK)
         run: |
-          docker run --rm -v "$PWD:/src" ghcr.io/itdoginfo/openwrt-sdk-apk:25.12.3 \
+          docker run --rm -v "$PWD:/src" itdoginfo/openwrt-sdk-apk:25.12.3 \
             sh /src/ci/build-packages.sh
       - uses: actions/upload-artifact@v4
         with:

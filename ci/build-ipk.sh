@@ -5,7 +5,7 @@
 set -eu
 
 B=/builder
-SRC=/src/podkop
+SRC=/src
 OUT=/src/out
 JOBS="${JOBS:-2}"
 
