@@ -200,6 +200,35 @@ function createSectionContent(section, singBoxFeatures = []) {
       });
   };
   o = section.option(
+    form.DynamicList,
+    "extra_links",
+    _("Own connections (links)"),
+    _("vless://, trojan://, ss://, socks5://, hysteria2:// links — they join the same pool as subscription nodes and participate in the delay test"),
+  );
+  o.depends("proxy_config_type", "subscription");
+  o.placeholder = "vless://...#MyName";
+  o.validate = function (section_id, value) {
+    if (!value || value.length === 0) {
+      return true;
+    }
+    const links = Array.isArray(value) ? value : [value];
+    for (let i = 0; i < links.length; i++) {
+      const link = links[i];
+      const scheme = (link.split("://")[0] || "").toLowerCase();
+      if (
+        ["vless", "trojan", "ss", "socks4", "socks4a", "socks5", "hysteria2", "hy2"].indexOf(scheme) === -1
+      ) {
+        return _("Unsupported link scheme: %s").format(scheme);
+      }
+      const validation = main.validateProxyUrl(link);
+      if (!validation.valid) {
+        return validation.message;
+      }
+    }
+    return true;
+  };
+
+  o = section.option(
     form.TextValue,
     "proxy_string",
     _("Proxy Configuration URL"),

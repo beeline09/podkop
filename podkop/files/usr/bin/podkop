@@ -761,6 +761,9 @@ configure_outbound_handler() {
             sub_node_index=0
             config_list_foreach "$section" "subscription_nodes" subscription_node_outbound_handler "$section"
 
+            # Own raw links (vless/trojan/ss/socks/hysteria2) join the same pool
+            config_list_foreach "$section" "extra_links" subscription_extra_link_handler "$section"
+
             if [ -z "$sub_node_tags" ]; then
                 log "No usable subscription nodes for the '$section' section (subscription missing, empty or not fetched yet). The section routes DIRECT until its nodes become available." "warn"
                 config="$(sing_box_cm_add_direct_outbound "$config" "$(get_outbound_tag_by_section "$section")")"

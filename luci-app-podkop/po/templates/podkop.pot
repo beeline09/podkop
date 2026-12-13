@@ -1352,3 +1352,12 @@ msgstr ""
 
 msgid "Auto-select nodes cannot be combined with regular nodes of the same subscription. The selection was adjusted"
 msgstr ""
+
+msgid "Own connections (links)"
+msgstr ""
+
+msgid "vless://, trojan://, ss://, socks5://, hysteria2:// links — they join the same pool as subscription nodes and participate in the delay test"
+msgstr ""
+
+msgid "Unsupported link scheme: %s"
+msgstr ""

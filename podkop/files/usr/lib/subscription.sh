@@ -689,6 +689,39 @@ _subscription_node_tag() {
     printf '%s — %s' "$1" "$2"
 }
 
+# Own raw links ("extra_links" list): converted via the facade and added to
+# the same urltest pool as subscription nodes. Display tag = link fragment
+# (the #name part), uniqueness enforced.
+subscription_extra_link_handler() {
+    local link="$1"
+    local section="$2"
+    local scheme
+
+    scheme="${link%%://*}"
+    case "$scheme" in
+    vless | trojan | ss | socks4 | socks4a | socks5 | hysteria2 | hy2) ;;
+    *)
+        log "Extra link scheme '$scheme' is not supported, skipped" "warn"
+        return 0
+        ;;
+    esac
+
+    sub_node_index=$((sub_node_index + 1))
+    local base_tag="$section-x$sub_node_index"
+
+    local name=""
+    case "$link" in
+    *"#"*) name="$(_subscription_url_decode "${link##*#}")" ;;
+    esac
+    [ -z "$name" ] && name="$scheme-link"
+
+    local node_tag
+    node_tag="$(_subscription_unique_tag "$name")"
+
+    config="$(sing_box_cf_add_proxy_outbound "$config" "$base_tag" "$link" "" "$node_tag")"
+    sub_node_tags="${sub_node_tags:+$sub_node_tags,}$node_tag"
+}
+
 subscription_node_outbound_handler() {
     local node="$1"
     local section="$2"

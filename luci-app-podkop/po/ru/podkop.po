@@ -1024,3 +1024,12 @@ msgstr "Используйте, если провайдер блокирует �
 
 msgid "Auto-select nodes cannot be combined with regular nodes of the same subscription. The selection was adjusted"
 msgstr "Узлы «Автовыбор» нельзя совмещать с обычными узлами одной и той же подписки. Выбор скорректирован"
+
+msgid "Own connections (links)"
+msgstr "Свои подключения (ссылки)"
+
+msgid "vless://, trojan://, ss://, socks5://, hysteria2:// links — they join the same pool as subscription nodes and participate in the delay test"
+msgstr "Ссылки vless://, trojan://, ss://, socks5://, hysteria2:// — попадают в общий пул вместе с узлами подписок и участвуют в тесте задержки"
+
+msgid "Unsupported link scheme: %s"
+msgstr "Неподдерживаемая схема ссылки: %s"
