@@ -72,7 +72,7 @@ wget -O - https://mirror.podkop.net/urjw/scripts/bootstrap.sh | sh
 ssh root@ваш-роутер
 # скачать и запустить установщик (сам скачает пакеты последнего релиза,
 # jq/curl/coreutils-base64 и sing-box, если их нет):
-wget -qO- https://raw.githubusercontent.com/beeline09/podkop/feat/subscriptions/install-fork.sh | sh
+wget -qO- https://github.com/beeline09/podkop/releases/latest/download/install-fork.sh | sh
 ```
 
 или вручную: скачайте три `.apk` со [страницы релизов](https://github.com/beeline09/podkop/releases) на роутер и выполните `apk add --allow-untrusted /tmp/*.apk`.
