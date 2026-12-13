@@ -47,13 +47,9 @@ jobs:
           password: ${{ github.token }}
 
       - name: Build ${{ matrix.package_type }}
-        uses: docker/build-push-action@v6.18.0
-        with:
-          file: ./Dockerfile-${{ matrix.package_type }}
-          context: .
-          tags: podkop:ci-${{ matrix.package_type }}
-          build-args: |
-            PODKOP_VERSION=${{ needs.preparation.outputs.version }}
+        run: |
+          docker run --rm -v "$PWD:/src" openwrt/sdk:x86_64-v25.12.6 \
+            sh /src/ci/build-packages.sh
 
       - name: Create ${{ matrix.package_type }} Docker container
         run: docker create --name ${{ matrix.package_type }} podkop:ci-${{ matrix.package_type }}
