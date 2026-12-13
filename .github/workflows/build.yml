@@ -38,6 +38,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Login to ghcr.io (private SDK mirror)
+        if: matrix.package_type == 'apk'
+        uses: docker/login-action@v3.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
       - name: Build ${{ matrix.package_type }}
         uses: docker/build-push-action@v6.18.0
         with:
