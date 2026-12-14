@@ -27,6 +27,41 @@ const callUCICommit = rpc.declare({
 	reject: true,
 });
 
+/*
+ * Ready-made public config lists (the igareck/vpn-configs-for-russia repo):
+ * plain share-link files that update themselves every hour. Picking one
+ * fills the URL field — GitHub raw links automatically get mirror fallback
+ * (githack/jsdelivr/gitlab/codeberg) on the backend when GitHub is blocked.
+ */
+const IGARECK_BASE =
+	"https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/refs/heads/main/";
+const IGARECK_PRESETS = [
+	{
+		label: _("igareck • BLACK_VLESS_RUS — VLESS+xHTTP, полный"),
+		file: "BLACK_VLESS_RUS.txt",
+	},
+	{
+		label: _("igareck • BLACK_VLESS_RUS mobile — мобильный"),
+		file: "BLACK_VLESS_RUS_mobile.txt",
+	},
+	{
+		label: _("igareck • BLACK_SS+All_RUS — SS/Hy2/Vmess/Trojan"),
+		file: "BLACK_SS+All_RUS.txt",
+	},
+	{
+		label: _("igareck • Vless-Reality White-Lists Rus Mobile — обход белых списков"),
+		file: "Vless-Reality-White-Lists-Rus-Mobile.txt",
+	},
+	{
+		label: _("igareck • WHITE-CIDR-RU-all — серверы с RU-IP"),
+		file: "WHITE-CIDR-RU-all.txt",
+	},
+	{
+		label: _("igareck • WHITE-CIDR-RU-checked — RU-IP, проверенные"),
+		file: "WHITE-CIDR-RU-checked.txt",
+	},
+];
+
 function generateSubscriptionId(section) {
 	const taken = new Set(
 		(section.map.cfgsections ? section.map.cfgsections() : []).map(String),
@@ -102,6 +137,20 @@ function renderSubscriptionWizard(section) {
 			E("option", { value: "vpn" }, _("Through VPN connections")),
 		]);
 
+		// Ready-made public lists: picking one fills the URL field
+		const presetEl = E("select", { class: "cbi-input-select" }, [
+			E("option", { value: "" }, _("— custom URL —")),
+			...IGARECK_PRESETS.map((p) =>
+				E("option", { value: IGARECK_BASE + p.file }, p.label),
+			),
+		]);
+		presetEl.addEventListener("change", () => {
+			if (presetEl.value) {
+				urlEl.value = presetEl.value;
+				checkBtn.disabled = false;
+			}
+		});
+
 		const errEl = E("div", { class: "alert-message error", style: "display:none" });
 
 		const checkBtn = E(
@@ -147,17 +196,15 @@ function renderSubscriptionWizard(section) {
 					return createSubscription(
 						section, name, url, viaEl.value,
 					).then(() => {
-						ui.addNotification(
-							null,
-							E(
-								"p",
-								{},
-								_("Subscription «%s» added: %d nodes found. Now pick its nodes in a section").format(
-									name, data.count ?? 0,
-								),
-							),
-							"info",
-						);
+						let msg = _(
+							"Subscription «%s» added: %d nodes found. Now pick its nodes in a section",
+						).format(name, data.count ?? 0);
+						if (data.update_interval_hours) {
+							msg += " " + _(
+								"The list refreshes itself every %s h",
+							).format(data.update_interval_hours);
+						}
+						ui.addNotification(null, E("p", {}, msg), "info");
 					});
 				})
 				.catch((e) => {
@@ -166,24 +213,28 @@ function renderSubscriptionWizard(section) {
 				});
 		}));
 
-		render([
-			...makeStep(
-				_("Step 2 of 2 — subscription URL"),
-				[
-					urlEl,
-					E("div", {}, [
-						E("label", {}, _("How to check this link")),
-						viaEl,
-					]),
-					backBtn,
-					checkBtn,
-				],
-			),
-			makeHint(
-				_("Paste the link your VPN provider gave you. Any http(s) link works: redirects are followed automatically and the response format is detected on the fly"),
-			),
-			errEl,
-		]);
+			render([
+				...makeStep(
+					_("Step 2 of 2 — subscription URL"),
+					[
+						E("div", {}, [
+							E("label", {}, _("Ready-made public lists")),
+							presetEl,
+						]),
+						urlEl,
+						E("div", {}, [
+							E("label", {}, _("How to check this link")),
+							viaEl,
+						]),
+						backBtn,
+						checkBtn,
+					],
+				),
+				makeHint(
+					_("Paste the link your VPN provider gave you, or pick a ready-made public list. Any http(s) link works: redirects are followed automatically, the response format is detected on the fly, and GitHub links get mirror fallback when GitHub is blocked"),
+				),
+				errEl,
+			]);
 	};
 
 	renderStepName();
@@ -416,8 +467,37 @@ function createSubscriptionsContent(section) {
 			);
 			return wrap;
 		}
+		// Collapse the node list under a spoiler: a subscription can carry
+		// hundreds of entries, and an always-open <ul> stretches the page.
+		// Colors come from the bootstrap theme variables so the box follows
+		// the light/dark switch (:root[data-darkmode]) instead of hardcoding.
+		const nodes = sub.nodes || [];
+		const toggle = E(
+			"span",
+			{
+				style: "cursor:pointer;user-select:none;display:inline-block;width:1.1em;color:var(--text-color-medium)",
+			},
+			"▶",
+		);
+		const count = E(
+			"span",
+			{
+				style: "margin-left:8px;color:var(--text-color-medium);font-weight:normal",
+			},
+			String(nodes.length),
+		);
+		const header = E(
+			"div",
+			{
+				style: "display:flex;align-items:center;cursor:pointer;user-select:none;font-weight:bold;padding:4px 0",
+			},
+			[toggle, count],
+		);
+		const body = E("div", {
+			style: "display:none;max-height:280px;overflow-y:auto;border:1px solid var(--border-color-medium);border-top:none;padding:4px 8px;background:var(--background-color-high)",
+		});
 		const list = E("ul", { class: "sub-nodes-ul" });
-		(sub.nodes || []).forEach((n) => {
+		nodes.forEach((n) => {
 			list.appendChild(
 				E(
 					"li",
@@ -426,7 +506,14 @@ function createSubscriptionsContent(section) {
 				),
 			);
 		});
-		wrap.appendChild(list);
+		body.appendChild(list);
+		header.addEventListener("click", () => {
+			const open = body.style.display !== "none";
+			body.style.display = open ? "none" : "block";
+			toggle.textContent = open ? "▶" : "▼";
+		});
+		wrap.appendChild(header);
+		wrap.appendChild(body);
 		return wrap;
 	};
 	o.write = function () {};

@@ -87,6 +87,18 @@ export function renderDefaultState({
     );
   }
 
+  // Sort: successful ping first (ascending latency), N/A last. The urltest
+  // aggregate ("Самый быстрый") is the first element and stays pinned first.
+  const [firstOutbound, ...restOutbounds] = section.outbounds;
+  const sortedOutbounds = [
+    firstOutbound,
+    ...restOutbounds.sort((a, b) => {
+      const la = a.latency || Infinity;
+      const lb = b.latency || Infinity;
+      return la - lb;
+    }),
+  ].filter(Boolean);
+
   return E('div', { class: 'pdk_dashboard-page__outbound-section' }, [
     // Title with test latency
     E('div', { class: 'pdk_dashboard-page__outbound-section__title-section' }, [
@@ -111,7 +123,7 @@ export function renderDefaultState({
     E(
       'div',
       { class: 'pdk_dashboard-page__outbound-grid' },
-      section.outbounds.map((outbound) => renderOutbound(outbound)),
+      sortedOutbounds.map((outbound) => renderOutbound(outbound)),
     ),
   ]);
 }

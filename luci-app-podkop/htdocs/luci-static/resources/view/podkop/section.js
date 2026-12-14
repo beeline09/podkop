@@ -16,6 +16,7 @@ const SubscriptionNodesValue = form.Value.extend({
     const selected = new Set(L.toArray(cfgvalue));
     const wrap = E("div", { class: "sub-nodes-picker" });
     const groups = this.subGroups || [];
+    const self = this;
 
     if (!groups.length) {
       wrap.appendChild(
@@ -29,13 +30,98 @@ const SubscriptionNodesValue = form.Value.extend({
     }
 
     groups.forEach((sub) => {
-      wrap.appendChild(
-        E(
-          "div",
-          { class: "sub-nodes-group-title", style: "font-weight:bold;padding:6px 0 2px" },
-          sub.name,
-        ),
+      const group = E("div", { class: "sub-nodes-group" });
+
+      // scrollable body so a few hundred nodes never stretch the page;
+      // colors come from the bootstrap theme variables so the box follows
+      // the light/dark switch (:root[data-darkmode]) instead of hardcoding
+      const body = E("div", {
+        class: "sub-nodes-group-body",
+        style:
+          "display:none;max-height:280px;overflow-y:auto;border:1px solid var(--border-color-medium);border-top:none;padding:4px 8px;background:var(--background-color-high)",
+      });
+
+      // "selected / total" badge, refreshed on every change
+      const countBadge = E("span", {
+        class: "sub-nodes-count",
+        style: "margin:0 10px;color:var(--text-color-medium);font-weight:normal",
+      });
+
+      const updateCount = () => {
+        const boxes = body.querySelectorAll("input[type=checkbox]");
+        let checked = 0;
+        boxes.forEach((b) => {
+          if (b.checked) {
+            checked++;
+          }
+        });
+        countBadge.textContent = checked + " / " + boxes.length;
+      };
+
+      const toggle = E(
+        "span",
+        {
+          class: "sub-nodes-toggle",
+          style: "cursor:pointer;user-select:none;display:inline-block;width:1.1em;color:var(--text-color-medium)",
+        },
+        "▶",
       );
+
+      const header = E(
+        "div",
+        {
+          class: "sub-nodes-group-header",
+          style:
+            "display:flex;align-items:center;padding:6px 0;cursor:pointer;font-weight:bold",
+        },
+        [toggle, E("span", { class: "sub-nodes-group-title" }, sub.name), countBadge],
+      );
+
+      const btnSelectAll = E(
+        "button",
+        { type: "button", class: "cbi-button", style: "margin-left:auto;padding:1px 8px" },
+        _("Select all"),
+      );
+      const btnDeselectAll = E(
+        "button",
+        { type: "button", class: "cbi-button", style: "margin-left:4px;padding:1px 8px" },
+        _("Deselect all"),
+      );
+
+      btnSelectAll.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const boxes = body.querySelectorAll("input[type=checkbox]");
+        boxes.forEach((b) => {
+          b.checked = true;
+        });
+        // keep the auto/regular exclusivity in sync, then refresh the badge
+        if (boxes.length) {
+          self.enforceAuto(section_id, boxes[0]);
+        }
+        updateCount();
+      });
+
+      btnDeselectAll.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        body.querySelectorAll("input[type=checkbox]").forEach((b) => {
+          b.checked = false;
+        });
+        updateCount();
+      });
+
+      header.appendChild(btnSelectAll);
+      header.appendChild(btnDeselectAll);
+
+      // clicking the header (but not the buttons) collapses/expands the group
+      header.addEventListener("click", () => {
+        const open = body.style.display !== "none";
+        body.style.display = open ? "none" : "block";
+        toggle.textContent = open ? "▶" : "▼";
+      });
+
+      group.appendChild(header);
+      group.appendChild(body);
+
       sub.nodes.forEach((n) => {
         const id = `subnode-${section_id}-${sub.sid}-${n.index}`;
         const cb = E("input", {
@@ -50,10 +136,11 @@ const SubscriptionNodesValue = form.Value.extend({
         if (selected.has(n.value)) {
           cb.checked = true;
         }
-        cb.addEventListener("change", (ev) =>
-          this.enforceAuto(section_id, ev.target),
-        );
-        wrap.appendChild(
+        cb.addEventListener("change", (ev) => {
+          self.enforceAuto(section_id, ev.target);
+          updateCount();
+        });
+        body.appendChild(
           E(
             "label",
             { class: "sub-node-item", for: id, style: "display:block;padding:2px 0" },
@@ -61,6 +148,10 @@ const SubscriptionNodesValue = form.Value.extend({
           ),
         );
       });
+
+      updateCount();
+
+      wrap.appendChild(group);
     });
 
     return wrap;

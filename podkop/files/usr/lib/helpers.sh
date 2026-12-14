@@ -139,6 +139,13 @@ sing_box_has_feature() {
     *",$feature,"*) return 0 ;;
     esac
 
+    # podkop-engine has no "Features:" line (it prints build tags instead):
+    # probe the subcommand itself — feature names mirror the command path,
+    # e.g. "tools.decode-link" -> "sing-box tools decode-link"
+    if sing-box ${feature//./ } --help > /dev/null 2>&1; then
+        return 0
+    fi
+
     return 1
 }
 

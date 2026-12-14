@@ -499,19 +499,22 @@ list_update() {
     local curl_attempts=10
     local curl_max_timeout=10
     local delay=3
-    local i
+    local i dns_ok=0 github_ok=0
 
     # DNS Check
     for i in $(seq 1 $nslookup_attempts); do
         if nslookup -timeout=$nslookup_timeout openwrt.org > /dev/null 2>&1; then
             echolog "✅ DNS check passed"
+            dns_ok=1
             break
         fi
         echolog "DNS is unavailable [$i/$nslookup_attempts]"
         sleep $delay
     done
 
-    if [ "$i" -eq $nslookup_attempts ]; then
+    # a success on the last attempt must not look like a failure: the loop
+    # variable i equals the attempt count in both cases
+    if [ "$dns_ok" -ne 1 ]; then
         echolog "❌ DNS check failed after $nslookup_attempts attempts"
         return 1
     fi
@@ -524,11 +527,13 @@ list_update() {
         if [ -n "$service_proxy_address" ]; then
             if curl -s -x "http://$service_proxy_address" -m $curl_timeout https://github.com > /dev/null; then
                 echolog "✅ GitHub connection check passed (via proxy)"
+                github_ok=1
                 break
             fi
         else
             if curl -s -m $curl_timeout https://github.com > /dev/null; then
                 echolog "✅ GitHub connection check passed"
+                github_ok=1
                 break
             fi
         fi
@@ -540,7 +545,7 @@ list_update() {
         sleep $delay
     done
 
-    if [ "$i" -eq $curl_attempts ]; then
+    if [ "$github_ok" -ne 1 ]; then
         echolog "❌ GitHub connection check failed after $curl_attempts attempts"
         return 1
     fi
@@ -675,13 +680,16 @@ configure_outbound_handler() {
 
             i=1
             for link in $selector_proxy_links; do
-                config="$(sing_box_cf_add_proxy_outbound "$config" "$section-$i" "$link" "$udp_over_tcp")"
-                outbound_tag="$(get_outbound_tag_by_section "$section-$i")"
-                if [ -z "$outbound_tags" ]; then
-                    outbound_tags="$outbound_tag"
-                    default_outbound="$outbound_tag"
-                else
-                    outbound_tags="$outbound_tags,$outbound_tag"
+                # a link the facade cannot build is skipped: its tag must not
+                # enter the selector, or the selector would point at nothing
+                if config="$(sing_box_cf_add_proxy_outbound "$config" "$section-$i" "$link" "$udp_over_tcp")"; then
+                    outbound_tag="$(get_outbound_tag_by_section "$section-$i")"
+                    if [ -z "$outbound_tags" ]; then
+                        outbound_tags="$outbound_tag"
+                        default_outbound="$outbound_tag"
+                    else
+                        outbound_tags="$outbound_tags,$outbound_tag"
+                    fi
                 fi
                 i=$((i + 1))
             done
@@ -722,24 +730,28 @@ configure_outbound_handler() {
 
             i=1
             for link in $urltest_proxy_links; do
-                config="$(sing_box_cf_add_proxy_outbound "$config" "$section-$i" "$link" "$udp_over_tcp")"
-                outbound_tag="$(get_outbound_tag_by_section "$section-$i")"
-                if [ -z "$outbound_tags" ]; then
-                    outbound_tags="$outbound_tag"
-                else
-                    outbound_tags="$outbound_tags,$outbound_tag"
+                # skip links the facade cannot build so the urltest pool only
+                # holds outbounds that actually exist
+                if config="$(sing_box_cf_add_proxy_outbound "$config" "$section-$i" "$link" "$udp_over_tcp")"; then
+                    outbound_tag="$(get_outbound_tag_by_section "$section-$i")"
+                    if [ -z "$outbound_tags" ]; then
+                        outbound_tags="$outbound_tag"
+                    else
+                        outbound_tags="$outbound_tags,$outbound_tag"
+                    fi
                 fi
                 i=$((i + 1))
             done
 
             i=1
             for link in $urltest_fallback_links; do
-                config="$(sing_box_cf_add_proxy_outbound "$config" "$section-fallback-$i" "$link" "$udp_over_tcp")"
-                outbound_tag="$(get_outbound_tag_by_section "$section-fallback-$i")"
-                if [ -z "$fallback_tags" ]; then
-                    fallback_tags="$outbound_tag"
-                else
-                    fallback_tags="$fallback_tags,$outbound_tag"
+                if config="$(sing_box_cf_add_proxy_outbound "$config" "$section-fallback-$i" "$link" "$udp_over_tcp")"; then
+                    outbound_tag="$(get_outbound_tag_by_section "$section-fallback-$i")"
+                    if [ -z "$fallback_tags" ]; then
+                        fallback_tags="$outbound_tag"
+                    else
+                        fallback_tags="$fallback_tags,$outbound_tag"
+                    fi
                 fi
                 i=$((i + 1))
             done
@@ -779,11 +791,15 @@ configure_outbound_handler() {
             config_get sub_tolerance "$section" "urltest_tolerance" "50"
             config_get sub_url "$section" "urltest_testing_url" "https://www.gstatic.com/generate_204"
 
+            # sub_node_tags is newline-separated (node names may contain commas)
+            local sub_tags_json
+            sub_tags_json="$(printf '%s\n' "$sub_node_tags" | jq -R . | jq -s 'map(select(length > 0))')"
+
             config="$(sing_box_cm_add_urltest_outbound "$config" "$urltest_tag" \
-                "$(comma_string_to_json_array "$sub_node_tags")" \
+                "$sub_tags_json" \
                 "$sub_url" "$sub_interval" "$sub_tolerance" "" "" "[]" "default" "")"
 
-            selector_outbounds="$(comma_string_to_json_array "$sub_node_tags,$urltest_tag")"
+            selector_outbounds="$(printf '%s\n%s\n' "$sub_node_tags" "$urltest_tag" | jq -R . | jq -s 'map(select(length > 0))')"
             config="$(sing_box_cm_add_selector_outbound "$config" "$selector_tag" "$selector_outbounds" \
                 "$urltest_tag")"
             ;;
@@ -1360,11 +1376,73 @@ configure_section_mixed_proxy() {
 
 sing_box_save_config() {
     local sing_box_config_path temp_file_path current_config_hash temp_config_hash
+    local normalized_config
     config_get sing_box_config_path "settings" "config_path"
     temp_file_path="$(mktemp)"
 
+    # Normalize uTLS fingerprints whose ClientHello lacks the X25519MLKEM768
+    # key share that REALITY servers (Xray-core v26.9.8+) require: sing-box
+    # logs a daemon.err warning for every such outbound. The xhttp (decode-link)
+    # and raw-server paths set the fingerprint outside _add_outbound_security,
+    # so this single pass covers every outbound. edge/ios/qq are the ones
+    # missing the key share; fold them into their Chromium/Apple counterparts.
+    normalized_config="$(printf '%s' "$config" | jq '
+        .outbounds |= map(
+            (if .tls.utls.fingerprint == "edge" then .tls.utls.fingerprint = "chrome"
+             elif .tls.utls.fingerprint == "ios" then .tls.utls.fingerprint = "safari"
+             elif .tls.utls.fingerprint == "qq" then .tls.utls.fingerprint = "chrome"
+             else . end)
+            | (if .flow == "xtls-rprx-vision-udp443" then .flow = "xtls-rprx-vision" else . end)
+        )
+    ')"
+
+    # Per-entry resilience ("try/catch" per outbound): sing-box check validates
+    # the whole config at once and a single bad outbound (unsupported flow,
+    # malformed transport, ...) aborts the entire build. Iteratively drop the
+    # offending outbound, clean the selector/urltest and route references that
+    # point at it, and re-check until the config is clean.
+    local attempt=0 max_attempts=100
+    local check_out bad_idx bad_tag
+    while [ "$attempt" -lt "$max_attempts" ]; do
+        printf '%s' "$normalized_config" > "$temp_file_path"
+        check_out="$(sing-box -c "$temp_file_path" check 2>&1)"
+        if [ "$?" -eq 0 ] && ! printf '%s' "$check_out" | grep -q "FATAL"; then
+            break
+        fi
+
+        bad_idx="$(printf '%s' "$check_out" | grep -o 'outbound\[[0-9]\+\]' | head -1 | tr -dc '0-9')"
+        if [ -z "$bad_idx" ]; then
+            # failure is not tied to an outbound index; stop to avoid looping
+            break
+        fi
+        bad_tag="$(printf '%s' "$normalized_config" | jq -r --argjson i "$bad_idx" '.outbounds[$i].tag // empty')"
+        if [ -z "$bad_tag" ]; then
+            break
+        fi
+
+        log "Dropping invalid outbound [$bad_idx] \"$bad_tag\": sing-box check failed, removing it and its references" "warn"
+        normalized_config="$(printf '%s' "$normalized_config" | jq --argjson i "$bad_idx" --arg tag "$bad_tag" '
+            del(.outbounds[$i])
+            | .outbounds |= map(
+                if (.type == "selector" or .type == "urltest") then
+                    .outbounds = ((.outbounds // []) | map(select(. != $tag)))
+                    | (if .default == $tag then
+                         .default = (if (.outbounds | length) > 0 then .outbounds[0] else "" end)
+                       else . end)
+                else . end
+              )
+            | (if .route then
+                 .route.rules = ((.route.rules // []) | map(select((.outbound // "") != $tag)))
+                 | (if .route.final == $tag then
+                      .route.final = (if (.outbounds | length) > 0 then .outbounds[0].tag else "direct-out" end)
+                    else . end)
+               else . end)
+        ')"
+        attempt=$((attempt + 1))
+    done
+
     log "Save sing-box temporary config to $temp_file_path" "debug"
-    sing_box_cm_save_config_to_file "$config" "$temp_file_path"
+    sing_box_cm_save_config_to_file "$normalized_config" "$temp_file_path"
 
     sing_box_config_check "$temp_file_path"
 
